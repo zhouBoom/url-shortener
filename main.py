@@ -22,10 +22,10 @@ async def index(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
 @app.post("/")
-async def create_link(request: Request, url: str = Form(...)):
+async def create_link(request: Request, url: str = Form(...), custom_alias: str = Form(None)):
     """
     创建短链接接口 (Form表单提交)
-    注意：目前只接收 url 参数，不支持 custom_alias
+    支持 custom_alias 参数，允许用户自定义短码
     """
     try:
         host = request.url.hostname or "localhost"
@@ -33,7 +33,7 @@ async def create_link(request: Request, url: str = Form(...)):
             host += f":{request.url.port}"
         
         # 调用 utils 中的逻辑
-        result = await create_short_link(url, f"http://{host}")
+        result = await create_short_link(url, f"http://{host}", custom_alias)
         
         return templates.TemplateResponse("results.html", {
             "request": request,
@@ -91,4 +91,4 @@ register_tortoise(
 )
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8090)
+    uvicorn.run(app, host="0.0.0.0", port=9000)
