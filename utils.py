@@ -41,10 +41,10 @@ def is_valid_url(url: str) -> bool:
 # 核心业务逻辑
 # ===========================
 
-async def create_short_link(url: str, host: str):
+async def create_short_link(url: str, host: str, custom_alias: str = None):
     """
     创建短链接逻辑
-    目前：只支持随机生成
+    支持自定义别名和随机生成
     """
     # URL 格式处理
     final_url = url if re.match(r"^https?://", url) else "http://" + url
@@ -52,8 +52,15 @@ async def create_short_link(url: str, host: str):
     if not validators.url(final_url):
          raise ValueError("Invalid URL format")
 
-    # 生成随机 Slug
-    slug = await get_unique_slug()
+    # 处理 Slug
+    if custom_alias:
+        slug = custom_alias
+        # 校验别名是否被占用或在无效列表中
+        if slug in INVALID_SLUGS or await link_exists(slug):
+            raise ValueError(f"Custom alias '{slug}' is already taken or invalid")
+    else:
+        # 生成随机 Slug
+        slug = await get_unique_slug()
     
     # 存入数据库
     await Links.create(slug=slug, url=final_url)
