@@ -12,6 +12,7 @@ from models import Links
 from config import (
     MIN_SLUG_LEN, 
     MAX_AUTO_SLUG_LEN, 
+    MAX_SLUG_LEN,
     SLUG_ALLOWED_CHARS, 
     INVALID_SLUGS
 )
@@ -41,10 +42,10 @@ def is_valid_url(url: str) -> bool:
 # 核心业务逻辑
 # ===========================
 
-async def create_short_link(url: str, host: str):
+async def create_short_link(url: str, host: str, custom_alias: str = None):
     """
     创建短链接逻辑
-    目前：只支持随机生成
+    支持自定义别名，如果未提供则随机生成
     """
     # URL 格式处理
     final_url = url if re.match(r"^https?://", url) else "http://" + url
@@ -52,8 +53,31 @@ async def create_short_link(url: str, host: str):
     if not validators.url(final_url):
          raise ValueError("Invalid URL format")
 
-    # 生成随机 Slug
-    slug = await get_unique_slug()
+    # 处理 Slug
+    if custom_alias:
+        # 自定义别名校验
+        slug = custom_alias.lower().strip()
+        
+        # 检查长度
+        if len(slug) < MIN_SLUG_LEN:
+            raise ValueError(f"Custom alias must be at least {MIN_SLUG_LEN} characters")
+        if len(slug) > MAX_SLUG_LEN:
+            raise ValueError(f"Custom alias cannot exceed {MAX_SLUG_LEN} characters")
+        
+        # 检查字符合法性
+        if not re.match(f"^[{SLUG_ALLOWED_CHARS}]+$", slug):
+            raise ValueError(f"Custom alias can only contain lowercase letters and numbers")
+        
+        # 检查保留字
+        if slug in INVALID_SLUGS:
+            raise ValueError(f"'{slug}' is a reserved word and cannot be used")
+        
+        # 检查是否已被占用
+        if await link_exists(slug):
+            raise ValueError(f"Custom alias '{slug}' is already taken")
+    else:
+        # 生成随机 Slug
+        slug = await get_unique_slug()
     
     # 存入数据库
     await Links.create(slug=slug, url=final_url)
